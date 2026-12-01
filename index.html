@@ -215,4 +215,4 @@ E('li').disabled=E('su').disabled=false}
 E('af').onsubmit=e=>{e.preventDefault();doAuth('login')};E('su').onclick=()=>doAuth('signup');
 ['menu','auth','board'].forEach(id=>{const t=document.querySelector('#game .tb').cloneNode(true);t.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));const h=t.querySelectorAll('.h'),m=t.querySelectorAll('.mn div');h[0].textContent='Квизов';h[1].textContent='';h[2].textContent='';h[6].textContent='';const cn={menu:['ПЕР','Перечень заданий'],auth:['ДОП','Допуск к заданиям'],board:['ВЕД','Ведомость рекордов']}[id];t.querySelector('.code').textContent='ГКВ.000.00 '+cn[0];t.querySelector('.nm').textContent=cn[1];m[4].textContent='1';m[5].textContent='1';E(id).querySelector('.frame').append(t)});
 (async()=>{try{if(await fresh()){await loadState();showMenu('main')}else showAuth()}catch(e){if(e.message!=='auth'){showAuth();E('am').textContent=tr(e.message)}}})();
-</script></body></html>
+</script></body></html> 
