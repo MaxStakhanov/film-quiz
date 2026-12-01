@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Админка — Угадай фильм по ТЗ</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#1a212b;color:#fff;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:16px}
+main{max-width:720px;margin:0 auto}
+h1{font-size:24px;margin:8px 0 4px}
+p{color:#aeb8c6;margin:.3em 0 1em}
+a{color:#f5c518}
+textarea{width:100%;height:220px;background:#0004;color:#fff;border:1px solid #4a5568;border-radius:8px;padding:10px;font:13px/1.4 ui-monospace,Consolas,monospace}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;align-items:center}
+button{font:600 15px system-ui,sans-serif;border:0;border-radius:8px;padding:10px 16px;cursor:pointer;background:#f5c518;color:#1a1a1a}
+button.s{background:#0005;color:#fff}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #f5c518;outline-offset:2px}
+#log{white-space:pre-wrap;background:#0004;border-radius:8px;padding:12px;min-height:3em;font-size:14px}
+.err{color:#ff8a80}.ok{color:#8bd48b}
+</style></head><body><main>
+<h1>Загрузка базы фильмов</h1>
+<p>Вставьте JSON-массив или выберите файлы (можно несколько партий сразу). Фильм с тем же названием обновляется, остальные добавляются. Нужен аккаунт с правами админа.</p>
+<div id="gate" hidden><p class="err">Вы не вошли. Сначала войдите в игре: <a href="index.html">index.html</a>, затем вернитесь сюда.</p></div>
+<textarea id="t" placeholder='[{"title":"…","aliases":[],"tz_title":"ТЗ НА …","description":"…","difficulty":1,"country":"…","year":1999,"director":"…"}]' aria-label="JSON с фильмами"></textarea>
+<div class="row"><button id="go">Загрузить в базу</button><button class="s" id="pick">Выбрать файлы…</button><input type="file" id="fl" accept=".json" multiple hidden><a href="index.html">← В игру</a></div>
+<div id="log" role="status"></div>
+<script>
+const SB='https://uyxmcbgrqnxbnqhkzksf.supabase.co',KEY='sb_publishable_FThII8mJKzh7f8t7xcvQwA_lVVLQ_fl',$=id=>document.getElementById(id);
+let T=null;try{T=JSON.parse(localStorage.getItem('ftz_auth'))}catch(e){}
+const log=(t,c)=>{$('log').className=c||'';$('log').textContent=t};
+async function raw(path,body,tok){const h={apikey:KEY,'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;const r=await fetch(SB+path,{method:'POST',headers:h,body:JSON.stringify(body||{})});let j=null;try{j=await r.json()}catch(e){}return{ok:r.ok,status:r.status,j}}
+async function token(){if(!T)return null;if(Date.now()/1000<T.exp)return T.access_token;const r=await raw('/auth/v1/token?grant_type=refresh_token',{refresh_token:T.refresh_token});if(!r.ok)return null;T={access_token:r.j.access_token,refresh_token:r.j.refresh_token,exp:Date.now()/1000+(r.j.expires_in||3600)-30};localStorage.setItem('ftz_auth',JSON.stringify(T));return T.access_token}
+$('pick').onclick=()=>$('fl').click();
+$('fl').onchange=async e=>{try{const all=[];for(const f of e.target.files){const a=JSON.parse(await f.text());if(!Array.isArray(a))throw new Error(f.name+': нужен массив');all.push(...a)}$('t').value=JSON.stringify(all,null,1);log('Файлов прочитано: '+e.target.files.length+', фильмов: '+all.length+'. Нажмите «Загрузить в базу».')}catch(x){log('Не удалось прочитать JSON: '+x.message,'err')}e.target.value=''};
+$('go').onclick=async()=>{let items;try{items=JSON.parse($('t').value);if(!Array.isArray(items))throw 0}catch(e){log('Неверный JSON: нужен массив фильмов.','err');return}
+const bad=items.filter(x=>!x||!x.title||!x.description||!x.tz_title).length;
+const tok=await token();if(!tok){$('gate').hidden=false;log('Нет входа.','err');return}
+$('go').disabled=true;let add=0,upd=0,skip=0,err=null;log('Загрузка…');
+for(let i=0;i<items.length;i+=100){const r=await raw('/rest/v1/rpc/admin_import',{p_items:items.slice(i,i+100)},tok);
+if(!r.ok){err=(r.j&&r.j.message)||'Ошибка сервера';break}add+=r.j.added;upd+=r.j.updated||0;skip+=r.j.skipped}
+$('go').disabled=false;
+if(err)log((err.includes('forbidden')?'Нет прав админа. Запустите в Supabase строку update profiles set is_admin = true … (см. конец setup.sql).':err)+`\nДобавлено до ошибки: ${add}`,'err');
+else log(`Готово. Добавлено новых: ${add}, обновлено существующих: ${upd}, пропущено неполных: ${skip}.`+(bad?`\nНеполных записей: ${bad} (нет title, description или tz_title).`:''),'ok')};
+</script></main></body></html>
