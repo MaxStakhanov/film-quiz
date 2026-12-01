@@ -5,40 +5,109 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:#1a212b;color:#fff;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:16px}
-main{max-width:720px;margin:0 auto}
-h1{font-size:24px;margin:8px 0 4px}
-p{color:#aeb8c6;margin:.3em 0 1em}
+main{max-width:820px;margin:0 auto}
+h1{font-size:24px;margin:8px 0 12px}
 a{color:#f5c518}
-textarea{width:100%;height:220px;background:#0004;color:#fff;border:1px solid #4a5568;border-radius:8px;padding:10px;font:13px/1.4 ui-monospace,Consolas,monospace}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;align-items:center}
-button{font:600 15px system-ui,sans-serif;border:0;border-radius:8px;padding:10px 16px;cursor:pointer;background:#f5c518;color:#1a1a1a}
-button.s{background:#0005;color:#fff}
+input,select,textarea{width:100%;background:#0005;color:#fff;border:1px solid #4a5568;border-radius:8px;padding:9px 10px;font:inherit}
+textarea{resize:vertical}
+label{display:block;font-size:13px;color:#aeb8c6;margin:10px 0 0}
+label input,label select,label textarea{margin-top:4px;font-size:15px}
+button{font:600 15px system-ui,sans-serif;border:0;border-radius:8px;padding:10px 16px;cursor:pointer;background:#2d3748;color:#fff}
+button.p{background:#f5c518;color:#1a1a1a}button.x{background:#7b2b2b}
 button:disabled{opacity:.5;cursor:default}
-button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #f5c518;outline-offset:2px}
-#log{white-space:pre-wrap;background:#0004;border-radius:8px;padding:12px;min-height:3em;font-size:14px}
+:focus-visible{outline:3px solid #f5c518;outline-offset:2px}
+.bar{display:grid;grid-template-columns:1fr 160px 160px;gap:8px}
+@media(max-width:560px){.bar{grid-template-columns:1fr}}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+#cnt{color:#aeb8c6;font-size:14px}
+.card{background:#0004;border-radius:10px;margin:8px 0;overflow:hidden}
+.hd{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;background:none;border-radius:0;padding:12px 14px}
+.hd span{color:#aeb8c6;font-weight:400;font-size:14px;flex:1}
+.hd i{font-style:normal;font-size:12px;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.d1{background:#245c3a}.d2{background:#7a5c14}.d3{background:#7b2b2b}
+.ef{padding:0 14px 14px}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.warn{color:#ffb74d;min-height:1.4em;margin:8px 0 0;font-size:14px}
+#flash{min-height:1.5em;margin-top:10px;font-size:14px}
 .err{color:#ff8a80}.ok{color:#8bd48b}
+details{margin:22px 0;background:#0003;border-radius:10px;padding:10px 14px}summary{cursor:pointer;font-weight:600}
+textarea.j{height:200px;font:13px/1.4 ui-monospace,Consolas,monospace;margin-top:10px}
+#log{white-space:pre-wrap;font-size:14px;margin-top:10px}
 </style></head><body><main>
-<h1>Загрузка базы фильмов</h1>
-<p>Вставьте JSON-массив или выберите файлы (можно несколько партий сразу). Фильм с тем же названием обновляется, остальные добавляются. Нужен аккаунт с правами админа.</p>
-<div id="gate" hidden><p class="err">Вы не вошли. Сначала войдите в игре: <a href="index.html">index.html</a>, затем вернитесь сюда.</p></div>
-<textarea id="t" placeholder='[{"title":"…","aliases":[],"tz_title":"ТЗ НА …","description":"…","difficulty":1,"country":"…","year":1999,"director":"…"}]' aria-label="JSON с фильмами"></textarea>
-<div class="row"><button id="go">Загрузить в базу</button><button class="s" id="pick">Выбрать файлы…</button><input type="file" id="fl" accept=".json" multiple hidden><a href="index.html">← В игру</a></div>
-<div id="log" role="status"></div>
+<h1>Админка: фильмы</h1>
+<div id="gate" hidden><p class="err">Вы не вошли. Сначала войдите в игре (<a href="index.html">index.html</a>) под админским аккаунтом, затем обновите эту страницу.</p></div>
+<div class="bar">
+<input id="q" type="search" placeholder="Поиск: название, актёр, режиссёр, год, текст…" aria-label="Поиск">
+<select id="fd" aria-label="Сложность"><option value="">Любая сложность</option><option value="1">Лёгкие</option><option value="2">Средние</option><option value="3">Сложные</option></select>
+<select id="so" aria-label="Порядок"><option value="n">Новые сверху</option><option value="o">Старые сверху</option><option value="t">По названию</option></select>
+</div>
+<div class="row"><button class="p" id="add">+ Добавить фильм</button><span id="cnt"></span></div>
+<div id="newbox"></div>
+<div id="flash" role="status"></div>
+<div id="list"></div>
+<div class="row"><button id="more" hidden>Показать ещё</button></div>
+<details><summary>Импорт из JSON</summary>
+<p style="color:#aeb8c6">Выберите файлы или вставьте массив. Фильм с тем же названием обновляется, остальные добавляются.</p>
+<textarea class="j" id="t" aria-label="JSON с фильмами" placeholder='[{"title":"…","aliases":[],"tz_title":"ТЗ НА …","description":"…","difficulty":1,"country":"…","year":1999,"director":"…","actor":"…"}]'></textarea>
+<div class="row"><button class="p" id="go">Загрузить в базу</button><button id="pick">Выбрать файлы…</button><input type="file" id="fl" accept=".json" multiple hidden></div>
+<div id="log" role="status"></div></details>
+<p><a href="index.html">← В игру</a></p>
 <script>
 const SB='https://uyxmcbgrqnxbnqhkzksf.supabase.co',KEY='sb_publishable_FThII8mJKzh7f8t7xcvQwA_lVVLQ_fl',$=id=>document.getElementById(id);
 let T=null;try{T=JSON.parse(localStorage.getItem('ftz_auth'))}catch(e){}
-const log=(t,c)=>{$('log').className=c||'';$('log').textContent=t};
+let ALL=[],lim=50,openId=null;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fold=s=>String(s??'').toLowerCase().replace(/ё/g,'е');
+const ERR={'forbidden':'Нет прав админа. Запустите в Supabase строку update profiles set is_admin = true … (см. конец setup.sql).','title exists':'Фильм с таким названием уже есть.','incomplete':'Заполните название, заголовок ТЗ и описание.','not found':'Фильм не найден (возможно, его уже удалили).','Failed to fetch':'Нет связи с сервером.'};
+const er=m=>{for(const k in ERR)if(String(m).includes(k))return ERR[k];return m};
+const flash=(t,c)=>{const f=$('flash');f.className=c||'ok';f.textContent=t};
 async function raw(path,body,tok){const h={apikey:KEY,'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;const r=await fetch(SB+path,{method:'POST',headers:h,body:JSON.stringify(body||{})});let j=null;try{j=await r.json()}catch(e){}return{ok:r.ok,status:r.status,j}}
 async function token(){if(!T)return null;if(Date.now()/1000<T.exp)return T.access_token;const r=await raw('/auth/v1/token?grant_type=refresh_token',{refresh_token:T.refresh_token});if(!r.ok)return null;T={access_token:r.j.access_token,refresh_token:r.j.refresh_token,exp:Date.now()/1000+(r.j.expires_in||3600)-30};localStorage.setItem('ftz_auth',JSON.stringify(T));return T.access_token}
+async function rpc(fn,args){const tok=await token();if(!tok){$('gate').hidden=false;throw new Error('Нет входа')}const r=await raw('/rest/v1/rpc/'+fn,args||{},tok);if(!r.ok)throw new Error((r.j&&(r.j.message||r.j.msg))||'Ошибка сервера');return r.j}
+const prep=f=>(f._h=fold([f.title,(f.aliases||[]).join(' '),f.tz_title,f.description,f.country,f.year,f.director,f.actor].join(' ')),f);
+const BLANK={id:null,title:'',aliases:[],tz_title:'ТЗ НА СИСТЕМУ ',description:'',difficulty:1,country:'',year:null,director:'',actor:''};
+function filtered(){const q=fold($('q').value.trim()).split(/\s+/).filter(Boolean),d=$('fd').value,so=$('so').value;
+let a=ALL.filter(f=>(!d||String(f.difficulty)===d)&&q.every(w=>f._h.includes(w)));
+if(so==='t')a=a.slice().sort((x,y)=>x.title.localeCompare(y.title,'ru'));else if(so==='n')a=a.slice().reverse();return a}
+function render(){const a=filtered(),box=$('list');$('cnt').textContent=`Найдено: ${a.length} из ${ALL.length}`;box.innerHTML='';
+a.slice(0,lim).forEach(f=>{const d=document.createElement('div');d.className='card';const h=document.createElement('button');h.className='hd';
+h.innerHTML=`<b>${esc(f.title)}</b><span>${esc(f.year||'')} · ${esc(f.country||'')}</span><i class="d${f.difficulty}">${['лёгкий','средний','сложный'][f.difficulty-1]}</i>`;
+h.onclick=()=>{openId=openId===f.id?null:f.id;render()};d.append(h);if(openId===f.id)d.append(form(f,false));box.append(d)});
+$('more').hidden=a.length<=lim}
+function leak(w){const d=fold(w.elements.description.value),n=[w.elements.title.value,...w.elements.aliases.value.split('\n')].map(s=>fold(s.trim())).filter(s=>s.length>=4).find(s=>d.includes(s));return n?`В описании встречается «${n}» — это выдаёт ответ.`:''}
+function form(f,isNew){const w=document.createElement('form');w.className='ef';
+w.innerHTML=`<label>Название<input name="title" required maxlength="120"></label>
+<label>Варианты ответа (по одному в строке)<textarea name="aliases" rows="3"></textarea></label>
+<label>Заголовок ТЗ<input name="tz_title" required maxlength="160"></label>
+<label>Описание<textarea name="description" rows="6" required></textarea></label>
+<div class="g"><label>Сложность<select name="difficulty"><option value="1">1 — лёгкая</option><option value="2">2 — средняя</option><option value="3">3 — сложная</option></select></label><label>Год<input name="year" type="number" min="1850" max="2100"></label></div>
+<label>Страна<input name="country" maxlength="80"></label>
+<label>Режиссёр<input name="director" maxlength="160"></label>
+<label>Главная роль<input name="actor" maxlength="160"></label>
+<p class="warn" role="status"></p>
+<div class="row"><button class="p">Сохранить</button><button type="button" data-a="cancel">Отмена</button>${f.id?'<button type="button" class="x" data-a="del">Удалить</button>':''}</div>`;
+const F=w.elements,set=(n,v)=>{F[n].value=v??''};
+set('title',f.title);set('aliases',(f.aliases||[]).join('\n'));set('tz_title',f.tz_title);set('description',f.description);set('difficulty',f.difficulty);set('year',f.year);set('country',f.country);set('director',f.director);set('actor',f.actor);
+const wn=w.querySelector('.warn'),chk=()=>{wn.textContent=leak(w)};w.addEventListener('input',chk);chk();
+w.querySelector('[data-a=cancel]').onclick=()=>{if(isNew)$('newbox').innerHTML='';else{openId=null;render()}};
+const del=w.querySelector('[data-a=del]');
+if(del)del.onclick=async()=>{if(!confirm(`Удалить «${f.title}»?`+(f.plays?`\nЭтот фильм уже сыграли ${f.plays} раз(а): записи игроков об ответах тоже удалятся, «Угад.» в рейтинге уменьшится.`:'')))return;
+try{await rpc('admin_delete',{p_id:f.id});ALL=ALL.filter(x=>x.id!==f.id);openId=null;render();flash('Удалено: '+f.title)}catch(x){wn.textContent=er(x.message)}};
+w.onsubmit=async e=>{e.preventDefault();const b=w.querySelector('.p');b.disabled=true;const g=n=>F[n].value.trim();
+const item={id:f.id,title:g('title'),aliases:g('aliases').split('\n').map(s=>s.trim()).filter(Boolean),tz_title:g('tz_title'),description:g('description'),difficulty:+g('difficulty'),year:g('year')?+g('year'):null,country:g('country'),director:g('director'),actor:g('actor')};
+try{const r=prep(await rpc('admin_save',{p_item:item}));r.plays=f.plays||0;const i=ALL.findIndex(x=>x.id===r.id);if(i>=0)ALL[i]=r;else ALL.push(r);if(isNew)$('newbox').innerHTML='';openId=null;render();flash('Сохранено: '+r.title)}
+catch(x){wn.textContent=er(x.message);b.disabled=false}};
+return w}
+async function load(){flash('Загрузка…','');try{ALL=(await rpc('admin_list')).map(prep);flash('');render()}catch(e){flash(er(e.message),'err')}}
+$('add').onclick=()=>{const b=$('newbox');if(b.firstChild){b.innerHTML='';return}const c=document.createElement('div');c.className='card';c.append(form(BLANK,true));b.append(c);c.querySelector('input').focus()};
+['q','fd','so'].forEach(id=>$(id).addEventListener('input',()=>{lim=50;render()}));
+$('more').onclick=()=>{lim+=50;render()};
+const log=(t,c)=>{$('log').className=c||'';$('log').textContent=t};
 $('pick').onclick=()=>$('fl').click();
-$('fl').onchange=async e=>{try{const all=[];for(const f of e.target.files){const a=JSON.parse(await f.text());if(!Array.isArray(a))throw new Error(f.name+': нужен массив');all.push(...a)}$('t').value=JSON.stringify(all,null,1);log('Файлов прочитано: '+e.target.files.length+', фильмов: '+all.length+'. Нажмите «Загрузить в базу».')}catch(x){log('Не удалось прочитать JSON: '+x.message,'err')}e.target.value=''};
+$('fl').onchange=async e=>{try{const all=[];for(const f of e.target.files){const a=JSON.parse(await f.text());if(!Array.isArray(a))throw new Error(f.name+': нужен массив');all.push(...a)}$('t').value=JSON.stringify(all,null,1);log('Файлов: '+e.target.files.length+', фильмов: '+all.length+'. Нажмите «Загрузить в базу».')}catch(x){log('Не удалось прочитать JSON: '+x.message,'err')}e.target.value=''};
 $('go').onclick=async()=>{let items;try{items=JSON.parse($('t').value);if(!Array.isArray(items))throw 0}catch(e){log('Неверный JSON: нужен массив фильмов.','err');return}
-const bad=items.filter(x=>!x||!x.title||!x.description||!x.tz_title).length;
-const tok=await token();if(!tok){$('gate').hidden=false;log('Нет входа.','err');return}
 $('go').disabled=true;let add=0,upd=0,skip=0,err=null;log('Загрузка…');
-for(let i=0;i<items.length;i+=100){const r=await raw('/rest/v1/rpc/admin_import',{p_items:items.slice(i,i+100)},tok);
-if(!r.ok){err=(r.j&&r.j.message)||'Ошибка сервера';break}add+=r.j.added;upd+=r.j.updated||0;skip+=r.j.skipped}
+for(let i=0;i<items.length;i+=100){try{const r=await rpc('admin_import',{p_items:items.slice(i,i+100)});add+=r.added;upd+=r.updated||0;skip+=r.skipped}catch(x){err=er(x.message);break}}
 $('go').disabled=false;
-if(err)log((err.includes('forbidden')?'Нет прав админа. Запустите в Supabase строку update profiles set is_admin = true … (см. конец setup.sql).':err)+`\nДобавлено до ошибки: ${add}`,'err');
-else log(`Готово. Добавлено новых: ${add}, обновлено существующих: ${upd}, пропущено неполных: ${skip}.`+(bad?`\nНеполных записей: ${bad} (нет title, description или tz_title).`:''),'ok')};
+if(err)log(err+`\nДобавлено до ошибки: ${add}`,'err');else{log(`Готово. Добавлено новых: ${add}, обновлено: ${upd}, пропущено неполных: ${skip}.`,'ok');load()}};
+if(!T)$('gate').hidden=false;else load();
 </script></main></body></html>
