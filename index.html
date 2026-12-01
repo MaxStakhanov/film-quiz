@@ -60,6 +60,14 @@ hr{border:0;border-top:2px solid var(--ink);margin:.4em 0 .7em}
 .mi small{font:italic 400 clamp(13px,3.4vw,17px) var(--serif);color:var(--blue)}
 .mi:hover{background:#0001}
 footer{margin-top:16px;font:12px var(--sans);color:#8e99a8;display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.nick{display:flex;gap:8px;align-items:flex-end}.nick .fld{margin-bottom:0;flex:1;min-width:0}
+#nm{min-height:1.5em;margin:.6em 0;font-style:italic;color:var(--red)}
+.lb{width:100%;border-collapse:collapse;font-size:clamp(14px,3.8vw,18px)}
+.lb th{font:600 .75em var(--sans);text-align:left;border-bottom:2px solid var(--ink);padding:6px 4px}
+.lb td{border-bottom:1px solid var(--ink);padding:8px 4px;overflow-wrap:anywhere}
+.lb .n{text-align:right;font-variant-numeric:tabular-nums}
+.lb tr.me td{background:#1d2f8f22;font-weight:700}
+.lb tr.gap td{text-align:center;opacity:.6;border:0}
 footer a,footer button{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-decoration:underline}
 .fld{display:block;width:100%;font:20px var(--serif);background:#fff6;border:0;border-bottom:2px solid var(--ink);padding:10px 6px;margin-bottom:12px;color:var(--ink);border-radius:0;outline:none}.fld:focus{background:#fff9}
 #am{min-height:1.5em;margin:.7em 0 0;font-style:italic;color:var(--red)}
@@ -78,6 +86,13 @@ footer a,footer button{background:none;border:0;padding:0;color:inherit;font:inh
 <form id="af"><input class="fld" id="em" type="email" autocomplete="email" placeholder="Почта" aria-label="Почта"><input class="fld" id="pw" type="password" autocomplete="current-password" placeholder="Пароль (от 6 знаков)" aria-label="Пароль">
 <div class="hs"><button class="b p" id="li">Войти</button><button class="b" id="su" type="button">Регистрация</button></div></form>
 <p id="am" role="status"></p></div></div></section>
+<section class="sheet" id="board" hidden><div class="frame"><div class="in">
+<div class="appr"><b>УТВЕРЖДАЮ</b><br>Главный по квизу<br><span class="ln"></span>/Гостов/<br><span id="dt4"></span></div>
+<h2>Ведомость рекордов</h2><p class="sub">лучшие операторы архива</p><hr>
+<form id="nf" class="nick"><input class="fld" id="nk" maxlength="20" autocomplete="nickname" placeholder="Ваш псевдоним (2–20 знаков)" aria-label="Псевдоним"><button class="b p">Сохранить</button></form>
+<p id="nm" role="status"></p>
+<div id="bl"></div>
+</div></div></section>
 <section class="sheet" id="game" hidden><div class="frame"><div class="in">
 <div class="appr"><b>УТВЕРЖДАЮ</b><br>Главный по квизу<br><span class="ln"></span>/Гостов/<br><span id="dt"></span></div>
 <h2 id="tt"></h2><p class="sub" id="sb"></p><hr>
@@ -111,7 +126,7 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){re
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const dstr=()=>new Date().toLocaleDateString('ru',{day:'numeric',month:'long',year:'numeric'}).replace(/^(\d+)/,'«$1»');
-const TR={'Invalid login credentials':'Неверная почта или пароль.','already registered':'Эта почта уже зарегистрирована — нажмите «Войти».','not enough points':'Не хватает баллов.','Failed to fetch':'Нет связи с сервером.','at least 6':'Пароль — не короче 6 знаков.','rate limit':'Слишком много попыток, подождите немного.','validate email':'Проверьте адрес почты.'};
+const TR={'Invalid login credentials':'Неверная почта или пароль.','already registered':'Эта почта уже зарегистрирована — нажмите «Войти».','not enough points':'Не хватает баллов.','Failed to fetch':'Нет связи с сервером.','at least 6':'Пароль — не короче 6 знаков.','rate limit':'Слишком много попыток, подождите немного.','validate email':'Проверьте адрес почты.','nickname taken':'Этот псевдоним уже занят.','bad nickname length':'Псевдоним: от 2 до 20 знаков.','bad nickname chars':'Только буквы, цифры, пробел и знаки . _ -'};
 const tr=m=>{for(const k in TR)if(String(m).includes(k))return TR[k];return String(m)};
 let T=load('ftz_auth',null),ST={points:0,streak:0,left_by:{},total:0},DS=null,mode='classic',cur=null,hv={},rv=null,finished=false,busy=false,bad=false,mv='main',tw;
 async function raw(path,body,tok){const h={apikey:KEY,'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;const r=await fetch(SB+path,{method:'POST',headers:h,body:JSON.stringify(body||{})});let j=null;try{j=await r.json()}catch(e){}return{ok:r.ok,status:r.status,j}}
@@ -127,13 +142,13 @@ if(r.status===401){logout();showAuth();throw new Error('auth')}
 if(!r.ok)throw new Error((r.j&&(r.j.message||r.j.msg))||'Ошибка сервера');return r.j}
 function type(t){clearInterval(tw);const el=E('desc'),cs=document.createElement('span');cs.className='cs';let i=0;const all=()=>{clearInterval(tw);el.textContent=t;el.append(cs)};el.onclick=all;if(matchMedia('(prefers-reduced-motion:reduce)').matches)return all();el.textContent='';el.append(cs);tw=setInterval(()=>{i+=2;el.textContent=t.slice(0,i);el.append(cs);if(i>=t.length)clearInterval(tw)},16)}
 function msg(t,c){const m=E('msg');m.textContent=t;m.style.color=c||''}
-function show(id){['auth','menu','game'].forEach(x=>E(x).hidden=x!==id);E('bk').hidden=id==='auth'||(id==='menu'&&mv==='main');E('lo').hidden=id==='auth';clearInterval(tw)}
+function show(id){['auth','menu','game','board'].forEach(x=>E(x).hidden=x!==id);E('bk').hidden=id==='auth'||(id==='menu'&&mv==='main');E('lo').hidden=id==='auth';clearInterval(tw)}
 function showAuth(){show('auth');E('pc').innerHTML='';E('dt3').textContent=dstr()}
 async function loadState(){const [s,d]=await Promise.all([rpc('get_state'),rpc('get_daily').catch(()=>null)]);ST=s;DS=d;E('ad').hidden=!s.admin}
 const MODES=[['classic','Классика'],['easy','Только лёгкие'],['medium','Только средние'],['hard','Только сложные']];
 function renderMenu(){E('dt2').textContent=dstr();E('ms').textContent=mv==='main'?'выберите документ для опознания':'бесконечная игра: выберите режим';
 E('pc').innerHTML=`Баллы: <b>${ST.points}</b>`;const l=E('ml');l.innerHTML='';
-const items=mv==='main'?[['Бесконечная игра','4 режима',()=>showMenu('endless')],['ТЗ дня',DS&&DS.done?(DS.win?'выполнено':'не принято'):'одна попытка',()=>go('d')]]
+const items=mv==='main'?[['Бесконечная игра','4 режима',()=>showMenu('endless')],['ТЗ дня',DS&&DS.done?(DS.win?'выполнено':'не принято'):'одна попытка',()=>go('d')],['Таблица лидеров',ST.nickname?'вы: '+ST.nickname:'задайте псевдоним',()=>showBoard()]]
 :MODES.map(([k,t],i)=>[t,k==='classic'?'сложность растёт':'осталось '+((ST.left_by||{})[i]||0),()=>go(k)]);
 items.forEach(([t,sub,fn])=>{const b=document.createElement('button');b.className='mi';b.innerHTML=`<span>${esc(t)}</span><i></i><small>${esc(sub)}</small>`;b.onclick=fn;l.append(b)})}
 function showMenu(v){mv=v||'main';show('menu');renderMenu();loadState().then(()=>{if(!E('menu').hidden)renderMenu()}).catch(()=>{})}
@@ -182,6 +197,15 @@ delete this.dataset.s;this.textContent='Сдаться';busy=true;
 try{const r=await rpc('give_up',{p_mode:mode});rv=r.reveal;finished=true;showResult(false,'без начисления')}catch(x){if(x.message!=='auth')msg(tr(x.message))}
 busy=false;refresh()};
 E('nx').onclick=async()=>{await loadQ();if(!matchMedia('(pointer:coarse)').matches)E('a').focus()};
+async function showBoard(){show('board');E('dt4').textContent=dstr();E('nm').textContent='';E('bl').textContent='Запрос…';
+try{const r=await rpc('get_leaderboard');ST.nickname=r.nickname;E('nk').value=r.nickname||'';renderBoard(r.rows,!!r.nickname)}catch(e){if(e.message!=='auth')E('bl').textContent=tr(e.message)}}
+function renderBoard(rows,has){const b=E('bl');
+if(!rows.length){b.textContent='Пока никого нет. Задайте псевдоним и сыграйте — вы будете первым.';return}
+let h=(has?'':'<p>Задайте псевдоним, чтобы попасть в ведомость.</p>')+'<table class="lb"><tr><th>№</th><th>Псевдоним</th><th class="n">Очки</th><th class="n">Угад.</th></tr>',last=0;
+rows.forEach(r=>{if(last&&r.rank>20&&last<=20)h+='<tr class="gap"><td colspan="4">…</td></tr>';last=r.rank;h+=`<tr${r.me?' class="me"':''}><td>${r.rank}</td><td>${esc(r.nick)}</td><td class="n">${r.earned}</td><td class="n">${r.guessed}</td></tr>`});
+b.innerHTML=h+'</table>'}
+E('nf').onsubmit=async e=>{e.preventDefault();const v=E('nk').value.trim();if(!v)return;E('nm').textContent='';
+try{await rpc('set_nickname',{p_name:v});await showBoard();E('nm').style.color='var(--grn)';E('nm').textContent='Псевдоним сохранён.'}catch(x){if(x.message!=='auth'){E('nm').style.color='';E('nm').textContent=tr(x.message)}}};
 E('bk').onclick=()=>showMenu(!E('game').hidden&&mode!=='d'?'endless':'main');
 E('lo').onclick=()=>{logout();cur=null;showAuth()};
 async function doAuth(kind){const em=E('em').value.trim(),pw=E('pw').value;if(!em||!pw){E('am').textContent='Введите почту и пароль.';return}
@@ -189,6 +213,6 @@ E('am').textContent='';E('li').disabled=E('su').disabled=true;
 try{await authReq(kind,em,pw);await loadState();showMenu('main')}catch(e){if(e.message!=='auth')E('am').textContent=tr(e.message)}
 E('li').disabled=E('su').disabled=false}
 E('af').onsubmit=e=>{e.preventDefault();doAuth('login')};E('su').onclick=()=>doAuth('signup');
-['menu','auth'].forEach(id=>{const t=document.querySelector('#game .tb').cloneNode(true);t.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));const h=t.querySelectorAll('.h'),m=t.querySelectorAll('.mn div');h[0].textContent='Квизов';h[1].textContent='';h[2].textContent='';h[6].textContent='';t.querySelector('.code').textContent=id==='menu'?'ГКВ.000.00 ПЕР':'ГКВ.000.00 ДОП';t.querySelector('.nm').textContent=id==='menu'?'Перечень заданий':'Допуск к заданиям';m[4].textContent='1';m[5].textContent='1';E(id).querySelector('.frame').append(t)});
+['menu','auth','board'].forEach(id=>{const t=document.querySelector('#game .tb').cloneNode(true);t.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));const h=t.querySelectorAll('.h'),m=t.querySelectorAll('.mn div');h[0].textContent='Квизов';h[1].textContent='';h[2].textContent='';h[6].textContent='';const cn={menu:['ПЕР','Перечень заданий'],auth:['ДОП','Допуск к заданиям'],board:['ВЕД','Ведомость рекордов']}[id];t.querySelector('.code').textContent='ГКВ.000.00 '+cn[0];t.querySelector('.nm').textContent=cn[1];m[4].textContent='1';m[5].textContent='1';E(id).querySelector('.frame').append(t)});
 (async()=>{try{if(await fresh()){await loadState();showMenu('main')}else showAuth()}catch(e){if(e.message!=='auth'){showAuth();E('am').textContent=tr(e.message)}}})();
 </script></body></html>
